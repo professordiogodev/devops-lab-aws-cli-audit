@@ -22,31 +22,13 @@ Answer in your own words. Where a question asks for output, paste it in a code b
 
 <!-- replace this line with your answer -->
 
-### Q3. `aws s3api get-public-access-block` fails with an error for a bucket that has no configuration. What happened to your script when it hit that bucket, and what did you do about it? Why is a missing configuration a finding?
+### Q3. Paste the output of `./verify.sh`. It must end with **ALL CHECKS PASSED**.
 
 **Your answer:**
 
 <!-- replace this line with your answer -->
 
-### Q4. Show one `--query` expression you wrote and explain it piece by piece. When would you use `--output text` instead of JSON, and what is the risk?
-
-**Your answer:**
-
-<!-- replace this line with your answer -->
-
-### Q5. Why should long-lived access keys on a laptop worry a security team? Name two alternatives the CLI supports and when each fits.
-
-**Your answer:**
-
-<!-- replace this line with your answer -->
-
-### Q6. Paste the output of `./verify.sh`. It must end with **ALL CHECKS PASSED**.
-
-**Your answer:**
-
-<!-- replace this line with your answer -->
-
-### Q7. **Tear down.** Paste the output of `./teardown-check.sh`. It must end with **TEARDOWN VERIFIED**.
+### Q4. **Tear down.** Paste the output of `./teardown-check.sh`. It must end with **TEARDOWN VERIFIED**.
 
 **Your answer:**
 
