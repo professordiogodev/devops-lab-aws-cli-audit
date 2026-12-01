@@ -1,6 +1,6 @@
 # LAB | AWS CLI: The Investor Audit Report
 
-**In short:** investors ask four questions about the company's AWS account. Instead of clicking through forty console pages, you answer them with the AWS command line, and you write a small script that answers them again any time.
+**In short:** investors ask four questions about the company's AWS account. Instead of clicking through forty console pages, you answer them with the AWS command line, and you complete a small script that answers them again any time.
 
 | You start with | You finish with |
 |----------------|-----------------|
@@ -13,7 +13,7 @@ Investors sent a questionnaire, due tomorrow morning: Who can log in? Is anyone 
 > **Your mission**
 > - Install and configure the AWS CLI v2 with a **named profile**
 > - Learn the CLI's output formats, `--query` (JMESPath), pagination and `--dry-run`
-> - Write `audit.sh`: an account inventory report in a fixed format
+> - Complete `audit.sh`: an account inventory report in a fixed format
 > - Handle the failure every real audit script meets: an API call that **errors** for some resources
 > - Do one of the same calls in Python with **boto3**
 
@@ -72,9 +72,13 @@ aws ec2 run-instances --dry-run --image-id "$AMI" --instance-type t3.micro --reg
 
 ## Part 3 - Build audit.sh
 
-Create the file with `nano audit.sh` (`Ctrl+O`, `Enter` saves, `Ctrl+X` closes), and make it executable once: `chmod +x audit.sh`.
+`audit.sh` is already in the repository. Open it with `nano audit.sh` (`Ctrl+O`, `Enter` saves, `Ctrl+X` closes) and read it. The plumbing and the first three lines of the report (`ACCOUNT`, `CALLER`, `REGIONS_ENABLED`) are done as examples. **Your job is the three `TODO` blocks**: running instances, buckets, users without MFA. Each loop and each AWS command is already written; you add the small `if` that decides what to print. Try it after each block, without AWS (see "Practice mode" below):
 
-`./audit.sh [PROFILE]` prints **exactly** this format (alphabetical, one fact per line):
+```bash
+PATH="$PWD/tests/bin:$PATH" ./audit.sh
+```
+
+When it is finished, `./audit.sh [PROFILE]` prints **exactly** this format (one fact per line):
 
 ```text
 ACCOUNT 111122223333
@@ -97,9 +101,8 @@ Rules:
 - `BUCKET name BLOCK_PUBLIC_ACCESS yes|no`, sorted by bucket name. It is `yes` only if all four settings of `s3api get-public-access-block` are `True`. A bucket with **no configuration at all** makes that command fail with an error: report it as `no`, do not crash.
 - `USERS_WITHOUT_MFA` lists, alphabetically and comma-separated, the IAM users with no MFA device (`iam list-mfa-devices`), or the word `none`.
 - An optional argument is the profile name; without it, use the default credentials.
-- Start with `set -euo pipefail`. Use `--query` to select data; do not parse JSON with `grep` or `sed`.
 
-Build it one fact at a time and run it often. In an account with many Regions and buckets the real run can take a minute or two, because it makes one call per Region, bucket and user. That is normal; the Level up section shows how to speed it up.
+In an account with many Regions and buckets the real run can take a minute or two, because it makes one call per Region, bucket and user. That is normal.
 
 > **Break it** Run it against a bucket you create in your own account **without** a Block Public Access configuration (name it `clippy-audit-test-<your initials>`, S3 console -> bucket -> Permissions -> untick, only while testing, and delete it afterwards), or read what `set -e` does when `get-public-access-block` returns exit code 254. What does your script do the first time it meets that error? Make it survive, and write a sentence on why "no configuration" is itself a finding.
 
@@ -123,7 +126,7 @@ Run `./audit.sh clippy` against your own account. Compare the output with what y
 
 ## Part 5 - The same question in Python (boto3)
 
-Write `whoami.py` with `boto3`: create an `sts` client, call `get_caller_identity()` and print the account and ARN. Install with `pip install boto3` (or `sudo apt install python3-boto3`). Run it with `AWS_PROFILE=clippy python3 whoami.py`.
+`whoami.py` is in the repository with the `sts` client already created. Open it with `nano whoami.py` and add the two missing parts: call `sts.get_caller_identity()`, and print the account and the ARN from its answer. Install with `pip install boto3` (or `sudo apt install python3-boto3`). Run it with `AWS_PROFILE=clippy python3 whoami.py`.
 
 > **Think** boto3 found your credentials without you writing them in the script. Where did it look? What would you have to change to run the same script in GitHub Actions or on an EC2 instance, with no access keys at all?
 
