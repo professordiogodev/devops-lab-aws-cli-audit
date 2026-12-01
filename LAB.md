@@ -1,17 +1,14 @@
 # LAB | AWS CLI: The Investor Audit Report
 
+**In short:** investors ask four questions about the company's AWS account. Instead of clicking through forty console pages, you answer them with the AWS command line, and you write a small script that answers them again any time.
+
+| You start with | You finish with |
+|----------------|-----------------|
+| the AWS CLI and your admin user from the IAM lab | an `audit.sh` that prints who can log in, who lacks MFA, what runs where and which buckets are exposed, a short Python version, and a green `verify.sh` |
+
 ## The situation
 
-```text
-INVESTOR DUE-DILIGENCE QUESTIONNAIRE - Clippy AWS account       Tuesday 16:00
-Due     : tomorrow morning
-Q1      : Who can log in?
-Q2      : Is anyone without MFA?
-Q3      : What is running, and where?
-Q4      : Are any storage buckets exposed to the internet?
-```
-
-You could open forty console pages and take screenshots. You could also write a script that answers all four questions in two seconds, today, next quarter and at the next company you work at. That script is the real deliverable of this lab, and writing it is how you learn the AWS CLI.
+Investors sent a questionnaire, due tomorrow morning: Who can log in? Is anyone without MFA? What is running, and where? Are any storage buckets exposed to the internet? You could take forty screenshots. You will write a script instead, so the answers can be checked again next quarter.
 
 > **Your mission**
 > - Install and configure the AWS CLI v2 with a **named profile**
@@ -74,6 +71,8 @@ aws ec2 run-instances --dry-run --image-id "$AMI" --instance-type t3.micro --reg
 ---
 
 ## Part 3 - Build audit.sh
+
+Create the file with `nano audit.sh` (`Ctrl+O`, `Enter` saves, `Ctrl+X` closes), and make it executable once: `chmod +x audit.sh`.
 
 `./audit.sh [PROFILE]` prints **exactly** this format (alphabetical, one fact per line):
 
