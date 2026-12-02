@@ -46,11 +46,16 @@ Investors sent a questionnaire, due tomorrow morning: Who can log in? Is anyone 
 
 ## Part 0 - Set the scene
 
-Fork this repository and clone your fork in your Ubuntu environment. Install the CLI v2 (the official instructions are at `docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html`). Then check:
+Fork this repository and clone your fork in your Ubuntu environment. The **AWS CLI** is the program `aws`: every console click has a command. Install version 2 (these lines work on both Intel and ARM machines; the official page is `docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html`):
 
 ```bash
+sudo apt install -y unzip curl
+curl "https://awscli.amazonaws.com/awscli-exe-linux-$(uname -m).zip" -o awscliv2.zip
+unzip -q awscliv2.zip && sudo ./aws/install
 aws --version
 ```
+
+**You should see** a line starting with `aws-cli/2.`. (If `aws` is "not found", close and reopen the terminal.)
 
 You will also need an access key for a **practice** IAM user with administrator access. In the console create the user `cli-admin` (IAM -> Users), attach `AdministratorAccess`, and under **Security credentials** create an access key for the "Command Line Interface" use case. You will delete this key at the end of the lab.
 
@@ -60,14 +65,18 @@ You will also need an access key for a **practice** IAM user with administrator 
 
 <p align="center"><img src="assets/gifs/recon.gif?v=511b963b" width="300" alt="Animation: aws sts get-caller-identity"></p>
 
+A **profile** is a named set of credentials, so you can have several accounts side by side. `aws configure` asks four questions; answer with the access key ID and secret of `cli-admin`, a region such as `eu-west-1`, and `json` for the output format:
+
 ```bash
 aws configure --profile clippy
 aws sts get-caller-identity --profile clippy
 ```
 
+**You should see** a JSON answer with your `UserId`, `Account` (12 digits) and `Arn`. That is the CLI saying "this is who I am logged in as". If you see `InvalidClientTokenId`, a key was pasted wrongly: run `aws configure --profile clippy` again.
+
 1. Open `~/.aws/credentials` and `~/.aws/config`. What goes in each file? Which of the two should never be shared?
 2. What does `get-caller-identity` return? Compare the `Arn` with the user in the console.
-3. Run `aws sts get-caller-identity` **without** the profile. What happens? Then run `export AWS_PROFILE=clippy` and again. Finally try with `AWS_ACCESS_KEY_ID=bad`. Which credentials won each time?
+3. Run `aws sts get-caller-identity` **without** the profile. What happens? Then run `export AWS_PROFILE=clippy` and again. Finally try `AWS_ACCESS_KEY_ID=bad AWS_SECRET_ACCESS_KEY=bad aws sts get-caller-identity`. Which credentials won each time?
 
 > [!NOTE]
 > **Predict** The CLI looks for credentials in a fixed order: command-line flags, environment variables, config files, then container or instance roles. In which order do you think? Check the documentation page "Configuration and credential file settings" and compare.
@@ -79,7 +88,13 @@ aws sts get-caller-identity --profile clippy
 
 ## Part 2 - Learn the CLI's language
 
-Try each, read the result, and change it:
+Every `aws` command has the same shape: `aws SERVICE ACTION [options]`, for example `aws iam list-users`. Three options make the output useful:
+
+- `--output json|table|text`: how the answer is printed;
+- `--query '...'`: keep only part of the answer. `Users[].UserName` reads "from `Users`, take **every** item (`[]`), and keep its `UserName`". The language is called JMESPath;
+- `--profile clippy`: which credentials to use.
+
+Try each command below, read the result, and change it:
 
 ```bash
 aws ec2 describe-regions --output table --profile clippy
@@ -90,16 +105,28 @@ AMI=$(aws ssm get-parameter --name /aws/service/ami-amazon-linux-latest/al2023-a
 aws ec2 run-instances --dry-run --image-id "$AMI" --instance-type t3.micro --region eu-west-1 --profile clippy
 ```
 
+The first two list the regions, as a table and as bare names. The third lists the IAM users with their creation dates. The fourth keeps only the buckets whose name starts with `clippy`. The last two ask AWS to launch a server in "pretend" mode (`--dry-run`): it checks that you are allowed to, without creating anything.
+
 1. What does `--query` do, and why is it better than piping JSON into `grep`? Write the JMESPath for "the names of all buckets whose name contains `finance`".
 2. Compare `--output json`, `table` and `text`. Which one would you feed into a shell `for` loop and why? Which one is dangerous when a value can contain spaces or tabs?
 3. What does `--dry-run` do on the `run-instances` call above? The first line fetches the ID of the latest Amazon Linux AMI from a public SSM parameter (a handy trick). Read the error carefully: it is called `DryRunOperation`. Does it mean the call would have worked or failed? Now repeat the call with a made-up ID like `ami-12345678`: which error do you get instead, and what does that teach you about the order in which AWS checks things?
 4. A command like `aws s3api list-objects-v2 --bucket x` returns at most 1000 items. How does the CLI handle more (pagination)? Look for `--max-items`, `--page-size` and `--no-paginate`.
 
+<details>
+<summary>Show the answers</summary>
+
+1. `--query` filters the answer on the AWS side of the call, as structured data, so it keeps working when the JSON layout changes spacing; `grep` works on text lines and breaks easily. For finance: `` Buckets[?contains(Name, `finance`)].Name `` (the backticks mark a literal text).
+2. `text` is the easiest for a shell `for` loop (one value per line, or tab-separated); it is also the dangerous one when a value contains spaces or tabs, because the shell cuts it into pieces (the lesson from Day 4). `json` is the safe choice for programs, `table` is for reading.
+3. `DryRunOperation` means "**yes, this would have worked**": you have the permission and the request is valid, only the dry run stopped it. With a made-up AMI the error is `InvalidAMIID...` instead, which shows AWS validates the request **before** it checks whether you may do it.
+4. The CLI pages automatically: it fetches all pages and joins them. `--max-items` stops after N results, `--page-size` changes how many it asks for per call, `--no-paginate` gets only the first page.
+
+</details>
+
 <p align="center"><img src="assets/divider.svg" alt="" width="100%"></p>
 
 ## Part 3 - Build audit.sh
 
-`audit.sh` is already in the repository. Open it with `nano audit.sh` (`Ctrl+O`, `Enter` saves, `Ctrl+X` closes) and read it. The plumbing and the first three lines of the report (`ACCOUNT`, `CALLER`, `REGIONS_ENABLED`) are done as examples. **Your job is the three `TODO` blocks**: running instances, buckets, users without MFA. Each loop and each AWS command is already written; you add the small `if` that decides what to print. Try it after each block, without AWS (see "Practice mode" below):
+`audit.sh` is already in the repository. Open it with `nano audit.sh` (`Ctrl+O`, `Enter` saves, `Ctrl+X` closes) and read it. The plumbing and the first three lines of the report (`ACCOUNT`, `CALLER`, `REGIONS_ENABLED`) are done as examples. **Your job is the three `TODO` blocks**: running instances, buckets, users without MFA. Each loop and each AWS command is already written; you add the small `if` that decides what to print. Try it after each block, without AWS (see "Practice mode" below; first run `sudo apt install -y python3-jmespath`, which the fake `aws` needs):
 
 ```bash
 PATH="$PWD/tests/bin:$PATH" ./audit.sh
@@ -132,7 +159,7 @@ Rules:
 In an account with many Regions and buckets the real run can take a minute or two, because it makes one call per Region, bucket and user. That is normal.
 
 > [!WARNING]
-> **Break it** Run it against a bucket you create in your own account **without** a Block Public Access configuration (name it `clippy-audit-test-<your initials>`, S3 console -> bucket -> Permissions -> untick, only while testing, and delete it afterwards), or read what `set -e` does when `get-public-access-block` returns exit code 254. What does your script do the first time it meets that error? Make it survive, and write a sentence on why "no configuration" is itself a finding.
+> **Break it** (optional, the practice mode already tests this) Run it against a bucket you create in your own account **without** a Block Public Access configuration (name it `clippy-audit-test-<your initials>`, S3 console -> bucket -> Permissions -> untick, only while testing, and delete it afterwards), or read what `set -e` does when `get-public-access-block` returns exit code 254. What does your script do the first time it meets that error? Make it survive, and write a sentence on why "no configuration" is itself a finding.
 
 ### Practice mode (no AWS needed)
 
