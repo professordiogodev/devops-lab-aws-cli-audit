@@ -103,8 +103,8 @@ aws ec2 describe-regions --output table --profile clippy
 aws ec2 describe-regions --output text --query 'Regions[].RegionName' --profile clippy
 aws iam list-users --query 'Users[].[UserName,CreateDate]' --output table --profile clippy
 aws s3api list-buckets --query 'Buckets[?starts_with(Name, `clippy`)].Name' --profile clippy
-AMI=$(aws ssm get-parameter --name /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64 --region eu-west-1 --query Parameter.Value --output text --profile clippy)
-aws ec2 run-instances --dry-run --image-id "$AMI" --instance-type t3.micro --region eu-west-1 --profile clippy
+AMI=$(aws ssm get-parameter --name /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64 --region us-east-1 --query Parameter.Value --output text --profile clippy)
+aws ec2 run-instances --dry-run --image-id "$AMI" --instance-type t3.micro --region us-east-1 --profile clippy
 ```
 
 The first two list the regions, as a table and as bare names. The third lists the IAM users with their creation dates. The fourth keeps only the buckets whose name starts with `clippy`. The last two ask AWS to launch a server in "pretend" mode (`--dry-run`): it checks that you are allowed to, without creating anything.
